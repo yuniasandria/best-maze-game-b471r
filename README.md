@@ -52,3 +52,8 @@ from `?shot=1` … `?shot=4` with fixed seeds.)
 Everything lives in `game/index.html`: canvas rendering, BFS pathfinding
 for wardens and click-to-walk, a seeded PRNG for reproducible mazes, and
 WebAudio-synthesized sound effects. Nothing is loaded from the network.
+
+![make.fun](https://make.fun/badge/best-maze-game-20261212-1200.svg)
+![rank](https://make.fun/badge/best-maze-game-20261212-1200/yuniasandria/best-maze-game-b471r/rank.svg)
+![reward](https://make.fun/badge/best-maze-game-20261212-1200/yuniasandria/best-maze-game-b471r/reward.svg)
+Bounty: https://make.fun/bounty/best-maze-game-20261212-1200
