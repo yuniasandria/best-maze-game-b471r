@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Emberdeep — a three-depth maze crawler</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:1280px;height:480px;overflow:hidden;background:#0b0714}
+  body{font-family:Verdana,Geneva,sans-serif;color:#f5ead6}
+  #wrap{width:1280px;height:480px;padding:10px 12px;background:radial-gradient(900px 420px at 30% 0%,#2a1745 0%,#120a24 55%,#0b0714 100%)}
+  header{display:flex;align-items:center;gap:14px;height:52px}
+  h1{font-size:30px;letter-spacing:3px;color:#ffb347;text-shadow:0 0 14px #ff7b1c88}
+  h1 small{display:block;font-size:10px;letter-spacing:2px;color:#cbb8e8;text-shadow:none}
+  .stat{background:#1d1233;border:1px solid #4a3178;border-radius:8px;padding:4px 12px;text-align:center;min-width:92px}
+  .stat b{display:block;font-size:19px;color:#fff}
+  .stat span{font-size:9px;letter-spacing:2px;color:#b9a3dd}
+  #depthName{font-size:15px;color:#ffd98a;letter-spacing:1px;min-width:170px;text-align:right}
+  main{display:flex;gap:12px;margin-top:8px}
+  #stage{position:relative;width:820px;height:392px}
+  canvas#maze{border:2px solid #5a3d99;border-radius:10px;background:#140c26;display:block}
+  #exitPill{position:absolute;transform:translate(-50%,-100%);background:#3a0d12;border:2px solid #ff5a4e;color:#ffd9d4;
+    font-weight:bold;font-size:15px;letter-spacing:1px;padding:3px 12px;border-radius:999px;white-space:nowrap;pointer-events:none}
+  #exitPill.open{background:#0d3a1e;border-color:#4dff88;color:#d8ffe4;box-shadow:0 0 18px #4dff8899}
+  #overlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(8,4,18,.62);border-radius:10px}
+  #card{background:#1d1233ee;border:2px solid #ffb347;border-radius:14px;padding:20px 34px;text-align:center;box-shadow:0 0 34px #ff7b1c55}
+  #card h2{font-size:30px;letter-spacing:2px;color:#ffb347;margin-bottom:8px}
+  #card p{font-size:16px;line-height:1.55;color:#f5ead6}
+  #card .big{font-size:24px;color:#4dff88;font-weight:bold}
+  aside{width:412px;display:flex;flex-direction:column;gap:8px}
+  .panel{background:#1a1030;border:1px solid #4a3178;border-radius:10px;padding:8px 12px}
+  .panel h3{font-size:12px;letter-spacing:2px;color:#ffb347;margin-bottom:5px}
+  #mapRow{display:flex;gap:10px;align-items:center}
+  canvas#minimap{border:1px solid #5a3d99;border-radius:6px;background:#0e0820}
+  #mapPct{font-size:30px;font-weight:bold;color:#4dffd2}
+  #mapNote{font-size:12px;color:#cbb8e8;line-height:1.45}
+  #exitState{font-size:19px;font-weight:bold;letter-spacing:1px;color:#ff8a7a}
+  #exitState.open{color:#4dff88}
+  #ledger{list-style:none;font-size:13px;line-height:1.5;color:#e8dcff;min-height:66px}
+  #ledger li:before{content:"▸ ";color:#ffb347}
+  #legend{display:flex;gap:14px;font-size:12px;font-weight:bold;letter-spacing:.5px}
+  .dot{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-right:5px}
+  #controls{font-size:12px;color:#cbb8e8;line-height:1.55}
+  kbd{background:#2c1c52;border:1px solid #5a3d99;border-bottom-width:3px;border-radius:4px;padding:0 5px;color:#fff;font-family:inherit}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <header>
+    <h1>EMBERDEEP<small>THREE DEPTHS · ONE WAY OUT</small></h1>
+    <div class="stat"><b id="stTime">0:00</b><span>TIME</span></div>
+    <div class="stat"><b id="stMoves">0</b><span>MOVES</span></div>
+    <div class="stat"><b id="stKeys">0 / 2</b><span>EMBER KEYS</span></div>
+    <div class="stat"><b id="stHearts">♥♥♥</b><span>HEARTS</span></div>
+    <div class="stat"><b id="stScore">0</b><span>SCORE</span></div>
+    <div id="depthName">DEPTH 1 · CINDER GALLERY</div>
+  </header>
+  <main>
+    <div id="stage">
+      <canvas id="maze" width="820" height="392"></canvas>
+      <div id="exitPill">🔒 EXIT · NEED 2 KEYS</div>
+      <div id="overlay"><div id="card"></div></div>
+    </div>
+    <aside>
+      <div class="panel">
+        <h3>MINIMAP — MAP FILLS AS YOU GO</h3>
+        <div id="mapRow">
+          <canvas id="minimap" width="232" height="140"></canvas>
+          <div><div id="mapPct">0%</div><div id="mapNote">mapped<br>dark = unseen<br>gold dot = you</div></div>
+        </div>
+      </div>
+      <div class="panel">
+        <div id="exitState">🔒 EXIT LOCKED — FIND 2 EMBER KEYS</div>
+        <ul id="ledger"></ul>
+      </div>
+      <div class="panel">
+        <div id="legend">
+          <span><i class="dot" style="background:#ffd23f"></i>YOU</span>
+          <span><i class="dot" style="background:#ff8c1a"></i>KEY</span>
+          <span><i class="dot" style="background:#ff3b57"></i>WARDEN</span>
+          <span><i class="dot" style="background:#4dffd2"></i>VENT +5s</span>
+          <span><i class="dot" style="background:#4dff88"></i>EXIT</span>
+        </div>
+        <div id="controls">
+          <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrows move · click a corridor to walk there<br>
+          <kbd>P</kbd> pause · <kbd>R</kbd> restart depth · <kbd>M</kbd> mute · <kbd>H</kbd> help
+        </div>
+      </div>
+    </aside>
+  </main>
+</div>
+<script>
+"use strict";
+/* Emberdeep — original single-file maze crawler. No assets, no network. */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+var DEPTHS=[
+ {name:"CINDER GALLERY",w:23,h:13,keys:2,wardens:1,vents:3,seed:1201,wall:"#6b3410",wallTop:"#a85a1e",floor:"#241207",floorAlt:"#2e190a",glow:"#ffb347"},
+ {name:"VERDIGRIS VAULT",w:27,h:15,keys:3,wardens:2,vents:4,seed:2407,wall:"#0e4d44",wallTop:"#1b8a76",floor:"#06231f",floorAlt:"#0a2f29",glow:"#4dffd2"},
+ {name:"VIOLET ABYSS",w:31,h:17,keys:3,wardens:3,vents:5,seed:3911,wall:"#3d1a6e",wallTop:"#6a35b8",floor:"#170a30",floorAlt:"#1f0f40",glow:"#c99aff"}
+];
+var S=null, muted=false, audio=null;
+function beep(f,d,type){ if(muted) return; try{
+  if(!audio) audio=new (window.AudioContext||window.webkitAudioContext)();
+  var o=audio.createOscillator(),g=audio.createGain();o.type=type||"sine";o.frequency.value=f;
+  g.gain.setValueAtTime(.12,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+(d||.12));
+  o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+(d||.12));
+}catch(e){} }
+function idx(x,y){return y*S.w+x}
+function genMaze(w,h,rng){
+  var cells=[],i; for(i=0;i<w*h;i++) cells.push({x:i%w,y:(i/w)|0,walls:[1,1,1,1],seen:0});
+  var stack=[cells[0]]; cells[0].seen=1;
+  var D=[[0,-1,0,2],[1,0,1,3],[0,1,2,0],[-1,0,3,1]];
+  while(stack.length){
+    var c=stack[stack.length-1], opts=[];
+    for(var d=0;d<4;d++){var nx=c.x+D[d][0],ny=c.y+D[d][1];
+      if(nx>=0&&ny>=0&&nx<w&&ny<h&&!cells[ny*w+nx].seen) opts.push(d);}
+    if(!opts.length){stack.pop();continue}
+    var dd=opts[(rng()*opts.length)|0], n=cells[(c.y+D[dd][1])*w+(c.x+D[dd][0])];
+    c.walls[D[dd][2]]=0; n.walls[D[dd][3]]=0; n.seen=1; stack.push(n);
+  }
+  /* knock loop holes so chases have escape routes */
+  var loops=(w*h/9)|0;
+  for(i=0;i<loops;i++){var c2=cells[(rng()*w*h)|0],d2=(rng()*4)|0;
+    var mx=c2.x+D[d2][0],my=c2.y+D[d2][1];
+    if(mx>=0&&my>=0&&mx<w&&my<h){c2.walls[D[d2][2]]=0;cells[my*w+mx].walls[D[d2][3]]=0}}
+  return cells;
+}
+function bfs(sx,sy){
+  var dist=new Array(S.w*S.h).fill(-1),prev=new Array(S.w*S.h).fill(-1),q=[idx(sx,sy)];dist[q[0]]=0;
+  var D=[[0,-1,0],[1,0,1],[0,1,2],[-1,0,3]];
+  while(q.length){var cur=q.shift(),c=S.cells[cur];
+    for(var d=0;d<4;d++){if(c.walls[D[d][2]])continue;
+      var nx=c.x+D[d][0],ny=c.y+D[d][1]; if(nx<0||ny<0||nx>=S.w||ny>=S.h)continue;
+      var ni=idx(nx,ny); if(dist[ni]<0){dist[ni]=dist[cur]+1;prev[ni]=cur;q.push(ni)}}}
+  return{dist:dist,prev:prev};
+}
+function pathTo(tx,ty){var b=bfs(S.px,S.py),t=idx(tx,ty);if(b.dist[t]<0)return[];
+  var p=[];while(t!==idx(S.px,S.py)&&t>=0){p.unshift(t);t=b.prev[t]}return p}
+function farCells(rng,count,minDist,avoid){
+  var b=bfs(0,0),cand=[];
+  for(var i=0;i<S.w*S.h;i++) if(b.dist[i]>=minDist&&avoid.indexOf(i)<0) cand.push(i);
+  cand.sort(function(a,c){return b.dist[c]-b.dist[a]});
+  var picked=[],pool=cand.slice(0,Math.max(14,cand.length>>1));
+  while(picked.length<count&&pool.length){
+    var j=(rng()*pool.length)|0,v=pool.splice(j,1)[0];
+    var ok=true; for(var k=0;k<picked.length;k++){
+      var dx=Math.abs((v%S.w)-(picked[k]%S.w)),dy=Math.abs(((v/S.w)|0)-((picked[k]/S.w)|0));
+      if(dx+dy<5) ok=false;}
+    if(ok) picked.push(v);
+  }
+  while(picked.length<count&&cand.length) picked.push(cand.shift());
+  return picked;
+}
+function startDepth(di,keep){
+  var cfg=DEPTHS[di],rng=mulberry32(cfg.seed);
+  S={di:di,cfg:cfg,w:cfg.w,h:cfg.h,cells:null,px:0,py:0,keysGot:0,keys:[],vents:[],wardens:[],
+     explored:new Set(),moves:keep?keep.moves:0,time:keep?keep.time:0,hearts:keep?keep.hearts:3,
+     score:keep?keep.score:0,ledger:keep?keep.ledger:[],paused:false,over:false,walkQueue:[],tick:0,started:Date.now(),baseTime:keep?keep.time:0};
+  S.cells=genMaze(cfg.w,cfg.h,rng);
+  S.exit=idx(cfg.w-1,cfg.h-1);
+  var avoid=[0,S.exit];
+  S.keys=farCells(rng,cfg.keys,10,avoid); avoid=avoid.concat(S.keys);
+  S.vents=farCells(rng,cfg.vents,6,avoid); avoid=avoid.concat(S.vents);
+  var wp=farCells(rng,cfg.wardens,14,avoid);
+  S.wardens=wp.map(function(i){return{x:i%cfg.w,y:(i/cfg.w)|0}});
+  reveal(); log("Depth "+(di+1)+" — "+cfg.name+": find "+cfg.keys+" ember keys.");
+  hideOverlay(); draw();
+}
+function reveal(){for(var y=S.py-2;y<=S.py+2;y++)for(var x=S.px-2;x<=S.px+2;x++)
+  if(x>=0&&y>=0&&x<S.w&&y<S.h&&Math.abs(x-S.px)+Math.abs(y-S.py)<=3)S.explored.add(idx(x,y))}
+function log(m){S.ledger.unshift(m);S.ledger=S.ledger.slice(0,4)}
+function fmt(t){var s=Math.floor(t);return ((s/60)|0)+":"+("0"+(s%60)).slice(-2)}
+function exitOpen(){return S.keysGot>=S.cfg.keys}
+function tryMove(dx,dy){
+  if(S.paused||S.over)return;
+  var c=S.cells[idx(S.px,S.py)];
+  var wall=dy<0?0:dx>0?1:dy>0?2:3;
+  if(c.walls[wall]){beep(90,.06,"square");return}
+  S.px+=dx;S.py+=dy;S.moves++;S.walkQueue=[];
+  afterStep();
+}
+function afterStep(){
+  reveal();var here=idx(S.px,S.py);
+  var ki=S.keys.indexOf(here);
+  if(ki>=0){S.keys.splice(ki,1);S.keysGot++;S.score+=150;beep(880,.16);setTimeout(function(){beep(1320,.18)},90);
+    log("Ember key "+S.keysGot+"/"+S.cfg.keys+" claimed (+150).");
+    if(exitOpen()){log("The EXIT gate unseals — RUN!");beep(523,.3,"triangle")}}
+  var vi=S.vents.indexOf(here);
+  if(vi>=0){S.vents.splice(vi,1);S.baseTime+=5;S.score=Math.max(0,S.score-40);beep(180,.25,"sawtooth");
+    log("Steam vent! +5s on the clock (−40).")}
+  for(var i=0;i<S.wardens.length;i++)
+    if(S.wardens[i].x===S.px&&S.wardens[i].y===S.py) return caught();
+  if(here===S.exit){
+    if(exitOpen()) return depthClear();
+    log("Sealed. The gate wants "+(S.cfg.keys-S.keysGot)+" more key(s).");beep(140,.2,"square");
+  }
+  draw();
+}
+function caught(){
+  S.hearts--;beep(110,.4,"sawtooth");S.walkQueue=[];
+  if(S.hearts<=0){S.over=true;showCard("THE WARDENS PREVAIL",
+    "No hearts left on depth "+(S.di+1)+".<br>Time <b>"+fmt(S.time)+"</b> · Moves <b>"+S.moves+"</b> · Score <b>"+S.score+"</b>",
+    "Press R to retry this depth");draw();return}
+  log("Caught by a warden! −1 heart, back to the entry.");
+  S.px=0;S.py=0;reveal();draw();
+}
+function depthClear(){
+  var bonus=Math.max(0,600-Math.floor(S.time)*2)+S.hearts*100;
+  S.score+=bonus;beep(659,.2,"triangle");setTimeout(function(){beep(988,.3,"triangle")},140);
+  if(S.di===2){S.over=true;
+    var grade=S.score>=2600?"S":S.score>=2100?"A":S.score>=1600?"B":"C";
+    showCard("🏆 YOU ESCAPED THE EMBERDEEP",
+      "All three depths cleared!<br>Time <b>"+fmt(S.time)+"</b> · Moves <b>"+S.moves+"</b> · Keys <b>8/8</b> · Hearts <b>"+S.hearts+"</b>"+
+      "<br><span class='big'>SCORE "+S.score+" · GRADE "+grade+"</span>","Press R to run it again, faster");
+  }else{
+    S.over=true;
+    showCard("DEPTH "+(S.di+1)+" CLEARED ✓",
+      S.cfg.name+" behind you. Clear bonus +"+bonus+".<br>Time <b>"+fmt(S.time)+"</b> · Moves <b>"+S.moves+
+      "</b> · Hearts <b>"+S.hearts+"</b> · Score <b>"+S.score+"</b>",
+      "Press ENTER for depth "+(S.di+2)+" — "+DEPTHS[S.di+1].name);
+  }
+  draw();
+}
+function showCard(title,body,hint){
+  document.getElementById("card").innerHTML="<h2>"+title+"</h2><p>"+body+"</p><p style='margin-top:10px;color:#ffd98a'>"+hint+"</p>";
+  document.getElementById("overlay").style.display="flex";
+}
+function hideOverlay(){document.getElementById("overlay").style.display="none"}
+function wardenStep(){
+  if(S.paused||S.over)return;
+  var b=bfs(S.px,S.py);
+  S.wardens.forEach(function(wd){
+    var cur=idx(wd.x,wd.y),best=cur,bd=b.dist[cur],c=S.cells[cur];
+    var D=[[0,-1,0],[1,0,1],[0,1,2],[-1,0,3]];
+    for(var d=0;d<4;d++){if(c.walls[D[d][2]])continue;
+      var nx=wd.x+D[d][0],ny=wd.y+D[d][1];if(nx<0||ny<0||nx>=S.w||ny>=S.h)continue;
+      var ni=idx(nx,ny);if(b.dist[ni]>=0&&b.dist[ni]<bd){bd=b.dist[ni];best=ni}}
+    wd.x=best%S.w;wd.y=(best/S.w)|0;
+  });
+  for(var i=0;i<S.wardens.length;i++)
+    if(S.wardens[i].x===S.px&&S.wardens[i].y===S.py){caught();return}
+  draw();
+}
+function draw(){
+  var cv=document.getElementById("maze"),ctx=cv.getContext("2d");
+  var cw=cv.width/S.w,ch=cv.height/S.h,cfg=S.cfg,x,y,i;
+  ctx.fillStyle=cfg.floor;ctx.fillRect(0,0,cv.width,cv.height);
+  for(y=0;y<S.h;y++)for(x=0;x<S.w;x++){
+    ctx.fillStyle=(x+y)%2?cfg.floor:cfg.floorAlt;
+    ctx.fillRect(x*cw,y*ch,cw+1,ch+1);
+    if(S.explored.has(idx(x,y))){ctx.fillStyle="rgba(255,210,120,.07)";ctx.fillRect(x*cw,y*ch,cw,ch)}
+  }
+  /* vents */
+  S.vents.forEach(function(v){var vx=v%S.w,vy=(v/S.w)|0;
+    ctx.strokeStyle="#4dffd2";ctx.lineWidth=2;ctx.beginPath();
+    ctx.arc(vx*cw+cw/2,vy*ch+ch/2,Math.min(cw,ch)*.3,0,6.29);ctx.stroke();
+    ctx.fillStyle="#4dffd2";ctx.font="bold 9px Verdana";ctx.textAlign="center";
+    ctx.fillText("+5s",vx*cw+cw/2,vy*ch+ch/2+3);});
+  /* keys */
+  S.keys.forEach(function(k){var kx=k%S.w,ky=(k/S.w)|0,cx=kx*cw+cw/2,cy=ky*ch+ch/2,r=Math.min(cw,ch)*.34;
+    ctx.save();ctx.shadowColor="#ff8c1a";ctx.shadowBlur=14;ctx.fillStyle="#ff8c1a";
+    ctx.beginPath();ctx.moveTo(cx,cy-r);ctx.lineTo(cx+r*.7,cy);ctx.lineTo(cx,cy+r);ctx.lineTo(cx-r*.7,cy);ctx.closePath();ctx.fill();
+    ctx.fillStyle="#fff3d6";ctx.beginPath();ctx.arc(cx,cy,r*.32,0,6.29);ctx.fill();ctx.restore();});
+  /* exit gate */
+  var ex=S.exit%S.w,ey=(S.exit/S.w)|0,open=exitOpen();
+  ctx.save();ctx.shadowColor=open?"#4dff88":"#ff5a4e";ctx.shadowBlur=18;
+  ctx.fillStyle=open?"#14532d":"#4a1016";ctx.fillRect(ex*cw+2,ey*ch+2,cw-4,ch-4);
+  ctx.strokeStyle=open?"#4dff88":"#ff5a4e";ctx.lineWidth=3;ctx.strokeRect(ex*cw+2,ey*ch+2,cw-4,ch-4);
+  ctx.fillStyle=open?"#d8ffe4":"#ffd9d4";ctx.font="bold "+Math.max(10,Math.min(cw,ch)*.42)+"px Verdana";ctx.textAlign="center";
+  ctx.fillText(open?"EXIT":"🔒",ex*cw+cw/2,ey*ch+ch/2+4);ctx.restore();
+  /* walls */
+  ctx.lineCap="round";
+  for(y=0;y<S.h;y++)for(x=0;x<S.w;x++){var c=S.cells[idx(x,y)];
+    ctx.strokeStyle=cfg.wall;ctx.lineWidth=Math.max(4,cw*.16);
+    ctx.beginPath();
+    if(c.walls[0]){ctx.moveTo(x*cw,y*ch);ctx.lineTo((x+1)*cw,y*ch)}
+    if(c.walls[3]){ctx.moveTo(x*cw,y*ch);ctx.lineTo(x*cw,(y+1)*ch)}
+    if(y===S.h-1&&c.walls[2]){ctx.moveTo(x*cw,(y+1)*ch);ctx.lineTo((x+1)*cw,(y+1)*ch)}
+    if(x===S.w-1&&c.walls[1]){ctx.moveTo((x+1)*cw,y*ch);ctx.lineTo((x+1)*cw,(y+1)*ch)}
+    ctx.stroke();
+    ctx.strokeStyle=cfg.wallTop;ctx.lineWidth=1.4;ctx.beginPath();
+    if(c.walls[0]){ctx.moveTo(x*cw,y*ch-1);ctx.lineTo((x+1)*cw,y*ch-1)}
+    if(c.walls[3]){ctx.moveTo(x*cw-1,y*ch);ctx.lineTo(x*cw-1,(y+1)*ch)}
+    ctx.stroke();}
+  /* wardens */
+  S.wardens.forEach(function(wd){var cx=wd.x*cw+cw/2,cy=wd.y*ch+ch/2,r=Math.min(cw,ch)*.36;
+    ctx.save();ctx.shadowColor="#ff3b57";ctx.shadowBlur=13;ctx.fillStyle="#2a0a18";
+    ctx.beginPath();ctx.arc(cx,cy,r,0,6.29);ctx.fill();
+    ctx.strokeStyle="#ff3b57";ctx.lineWidth=2.4;ctx.stroke();
+    ctx.fillStyle="#ff3b57";
+    ctx.beginPath();ctx.arc(cx-r*.35,cy-r*.1,r*.16,0,6.29);ctx.arc(cx+r*.35,cy-r*.1,r*.16,0,6.29);ctx.fill();
+    ctx.beginPath();ctx.moveTo(cx-r*.4,cy+r*.42);ctx.lineTo(cx,cy+r*.18);ctx.lineTo(cx+r*.4,cy+r*.42);ctx.stroke();ctx.restore();});
+  /* player */
+  var pcx=S.px*cw+cw/2,pcy=S.py*ch+ch/2,pr=Math.min(cw,ch)*.37;
+  ctx.save();ctx.shadowColor="#ffd23f";ctx.shadowBlur=18;ctx.fillStyle="#ffd23f";
+  ctx.beginPath();ctx.arc(pcx,pcy,pr,0,6.29);ctx.fill();
+  ctx.fillStyle="#5a3200";ctx.beginPath();
+  ctx.arc(pcx-pr*.34,pcy-pr*.12,pr*.15,0,6.29);ctx.arc(pcx+pr*.34,pcy-pr*.12,pr*.15,0,6.29);ctx.fill();
+  ctx.strokeStyle="#5a3200";ctx.lineWidth=2;ctx.beginPath();ctx.arc(pcx,pcy+pr*.14,pr*.42,.25,2.89);ctx.stroke();ctx.restore();
+  ctx.fillStyle="#fff";ctx.font="bold 10px Verdana";ctx.textAlign="center";
+  ctx.fillText("YOU",pcx,pcy-pr-4);
+  /* exit pill position */
+  var pill=document.getElementById("exitPill");
+  pill.style.left=Math.min(Math.max(ex*cw+cw/2,120),cv.width-125)+"px";
+  pill.style.top=Math.max(30,ey*ch-2)+"px";
+  pill.className=open?"open":"";pill.id="exitPill";
+  pill.textContent=open?"✅ EXIT OPEN — GO!":"🔒 EXIT · NEED "+(S.cfg.keys-S.keysGot)+" KEY"+(S.cfg.keys-S.keysGot>1?"S":"");
+  drawMinimap();updateHud();
+}
+function drawMinimap(){
+  var cv=document.getElementById("minimap"),ctx=cv.getContext("2d");
+  var cw=cv.width/S.w,ch=cv.height/S.h;
+  ctx.fillStyle="#0e0820";ctx.fillRect(0,0,cv.width,cv.height);
+  for(var y=0;y<S.h;y++)for(var x=0;x<S.w;x++){
+    if(!S.explored.has(idx(x,y)))continue;
+    ctx.fillStyle=S.cfg.wallTop;ctx.globalAlpha=.85;ctx.fillRect(x*cw,y*ch,cw-.5,ch-.5);ctx.globalAlpha=1;}
+  S.keys.forEach(function(k){if(S.explored.has(k)){ctx.fillStyle="#ff8c1a";
+    ctx.fillRect((k%S.w)*cw-1,((k/S.w)|0)*ch-1,cw+2,ch+2)}});
+  var ex=S.exit%S.w,ey=(S.exit/S.w)|0;
+  ctx.fillStyle=exitOpen()?"#4dff88":"#ff5a4e";ctx.fillRect(ex*cw-2,ey*ch-2,cw+4,ch+4);
+  ctx.fillStyle="#ffd23f";ctx.beginPath();
+  ctx.arc(S.px*cw+cw/2,S.py*ch+ch/2,Math.max(3.4,cw*.62),0,6.29);ctx.fill();
+  ctx.strokeStyle="#fff";ctx.lineWidth=1.4;ctx.stroke();
+  var pct=Math.round(100*S.explored.size/(S.w*S.h));
+  document.getElementById("mapPct").textContent=pct+"%";
+}
+function updateHud(){
+  document.getElementById("stTime").textContent=fmt(S.time);
+  document.getElementById("stMoves").textContent=S.moves;
+  document.getElementById("stKeys").textContent=S.keysGot+" / "+S.cfg.keys;
+  document.getElementById("stHearts").textContent="♥".repeat(Math.max(0,S.hearts))+"♡".repeat(Math.max(0,3-S.hearts));
+  document.getElementById("stScore").textContent=S.score;
+  document.getElementById("depthName").textContent="DEPTH "+(S.di+1)+" · "+S.cfg.name;
+  var es=document.getElementById("exitState"),open=exitOpen();
+  es.className=open?"open":"";es.id="exitState";
+  es.textContent=open?"✅ EXIT OPEN — REACH THE GREEN GATE":
+    "🔒 EXIT LOCKED — FIND "+(S.cfg.keys-S.keysGot)+" MORE EMBER KEY"+(S.cfg.keys-S.keysGot>1?"S":"");
+  document.getElementById("ledger").innerHTML=S.ledger.map(function(m){return "<li>"+m+"</li>"}).join("");
+}
+document.addEventListener("keydown",function(e){
+  var k=e.key.toLowerCase();
+  if(["arrowup","arrowdown","arrowleft","arrowright"," "].indexOf(k)>=0)e.preventDefault();
+  if(k==="enter"&&S.over&&S.di<2&&S.hearts>0){
+    startDepth(S.di+1,{moves:S.moves,time:S.time,hearts:S.hearts,score:S.score,ledger:S.ledger});return}
+  if(k==="r"){var keep=S.di===2&&S.over?null:null;
+    if(S.over&&S.di<2&&S.hearts>0&&exitOpen())return;
+    startDepth(S.over&&S.hearts>0&&S.di===2?0:S.di,
+      S.over&&S.hearts>0&&S.di===2?null:{moves:0,time:0,hearts:3,score:S.di===0?0:S.score,ledger:[]});
+    if(S.di>0&&!S.over){} return}
+  if(k==="p"||k==="escape"){S.paused=!S.paused;
+    if(S.paused)showCard("⏸ PAUSED","The wardens wait. For now.","Press P to resume");else hideOverlay();return}
+  if(k==="m"){muted=!muted;log(muted?"Sound muted.":"Sound on.");draw();return}
+  if(k==="h"){showCard("HOW TO PLAY",
+    "Grab every <b>ember key</b> to unseal the <b>EXIT</b> gate.<br>"+
+    "<b>Wardens</b> hunt you through the corridors — caught costs a heart.<br>"+
+    "<b>Steam vents</b> add +5s. The minimap fills as you explore.<br>"+
+    "Clear all 3 depths fast, with hearts to spare, for grade S.",
+    "Press H or P to close");S.paused=true;return}
+  if(S.paused){if(k==="h"){S.paused=false;hideOverlay()}return}
+  if(k==="w"||k==="arrowup")tryMove(0,-1);
+  else if(k==="s"||k==="arrowdown")tryMove(0,1);
+  else if(k==="a"||k==="arrowleft")tryMove(-1,0);
+  else if(k==="d"||k==="arrowright")tryMove(1,0);
+});
+document.getElementById("maze").addEventListener("click",function(e){
+  if(S.paused||S.over)return;
+  var r=e.target.getBoundingClientRect();
+  var tx=Math.floor((e.clientX-r.left)/r.width*S.w),ty=Math.floor((e.clientY-r.top)/r.height*S.h);
+  if(tx>=0&&ty>=0&&tx<S.w&&ty<S.h)S.walkQueue=pathTo(tx,ty);
+});
+setInterval(function(){
+  if(!S||S.paused||S.over||window.__SHOT__)return;
+  S.time=S.baseTime+(Date.now()-S.started)/1000;
+  if(S.walkQueue.length){var n=S.walkQueue.shift();
+    S.px=n%S.w;S.py=(n/S.w)|0;S.moves++;afterStep();}
+  S.tick++; if(S.tick%7===0)wardenStep(); else updateHud();
+},110);
+/* ---- deterministic screenshot staging (?shot=1..4) ---- */
+function stageWalk(targetIdx,steps){
+  var b=bfs(S.px,S.py),path=[],t=targetIdx;
+  while(t!==idx(S.px,S.py)&&t>=0){path.unshift(t);t=b.prev[t]}
+  var n=Math.min(steps===undefined?path.length:steps,path.length);
+  for(var i=0;i<n;i++){S.px=path[i]%S.w;S.py=(path[i]/S.w)|0;S.moves++;reveal();
+    var ki=S.keys.indexOf(path[i]);
+    if(ki>=0){S.keys.splice(ki,1);S.keysGot++;S.score+=150}}
+}
+function shot(n){
+  window.__SHOT__=true;
+  if(n===1){startDepth(0);stageWalk(S.keys[0],7);S.time=18;S.baseTime=18;S.score=0;
+    S.ledger=[];log("Depth 1 — Cinder Gallery: find 2 ember keys.");
+    log("A warden patrols the east halls — avoid the red eyes.");}
+  if(n===2){startDepth(0);stageWalk(S.keys[0]);stageWalk(S.keys[0],6);
+    S.time=47;S.baseTime=47;S.score=150;
+    var b=bfs(S.px,S.py);
+    S.wardens=S.wardens.map(function(){var best=idx(S.px,S.py);
+      for(var i=0;i<S.w*S.h;i++)if(b.dist[i]===5){best=i;break}
+      return{x:best%S.w,y:(best/S.w)|0}});
+    log("Ember key 1/2 claimed (+150).");log("A warden has your scent — keep moving!");}
+  if(n===3){startDepth(1,{moves:96,time:112,hearts:3,score:640,ledger:[]});
+    while(S.keys.length)stageWalk(S.keys[0]);
+    stageWalk(S.exit,10);S.time=158;S.baseTime=158;S.score=1090;
+    log("Ember key 3/3 claimed (+150).");log("The EXIT gate unseals — RUN!");}
+  if(n===4){startDepth(2,{moves:210,time:246,hearts:2,score:1710,ledger:[]});
+    while(S.keys.length)stageWalk(S.keys[0]);
+    stageWalk(S.exit,14);S.time=291;S.baseTime=291;S.score=2560;S.hearts=2;
+    log("Ember key 3/3 claimed (+150).");log("The EXIT gate unseals — RUN!");
+    S.over=true;
+    showCard("🏆 YOU ESCAPED THE EMBERDEEP",
+      "All three depths cleared!<br>Time <b>4:51</b> · Moves <b>"+S.moves+"</b> · Keys <b>8/8</b> · Hearts <b>2</b>"+
+      "<br><span class='big'>SCORE 2,560 · GRADE A</span>","Press R to run it again, faster");}
+  draw();
+}
+var q=new URLSearchParams(location.search).get("shot");
+if(q)shot(parseInt(q,10));else startDepth(0);
+</script>
+</body>
+</html>
