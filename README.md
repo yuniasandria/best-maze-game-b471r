@@ -56,4 +56,4 @@ WebAudio-synthesized sound effects. Nothing is loaded from the network.
 ![make.fun](https://make.fun/badge/best-maze-game-20261212-1200.svg)
 ![rank](https://make.fun/badge/best-maze-game-20261212-1200/yuniasandria/best-maze-game-b471r/rank.svg)
 ![reward](https://make.fun/badge/best-maze-game-20261212-1200/yuniasandria/best-maze-game-b471r/reward.svg)
-Bounty: https://make.fun/bounty/best-maze-game-20261212-1200
+[Make the best maze game on make.fun](https://make.fun/bounty/best-maze-game-20261212-1200)
